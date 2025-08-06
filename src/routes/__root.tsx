@@ -47,13 +47,13 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <HeadContent />
 
       <main className='w-full min-h-[100vh]'>
-        <AuthProvider>
-          <QueryClientProvider client={queryClient}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
             {children}
             <TanStackQueryLayout />
             <Scripts />
-          </QueryClientProvider>
-        </AuthProvider>
+          </AuthProvider>
+        </QueryClientProvider>
 
       </main>
     </>

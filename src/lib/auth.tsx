@@ -10,21 +10,27 @@ export interface AuthContext {
   register: (user: SignUpUserData) => Promise<void>;
   logout: () => Promise<void>;
   user: UserType | null;
-  refreshUser: () => Promise<void>,
-  getUser: () => Promise<UserType | null>,
-  setUser: (user: UserType | null) => void,
-  setIsAuthenticated: (value: boolean) => void
+  refreshUser: () => Promise<void>;
+  getUser: () => Promise<UserType | null>;
 }
-
 const AuthContext = React.createContext<AuthContext | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = React.useState<UserType | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = React.useState<boolean>(false);
-  const [isLoading, setIsLoading] = React.useState<boolean>(true); // Estado para manejar la carga
+  const [authState, setAuthState] = React.useState<{
+    isAuthenticated: boolean,
+    user: UserType | null,
+    isLoading: boolean
+  }>({
+    isAuthenticated: false,
+    user: null,
+    isLoading: true,
+  });
+
+  const setUser = (user: UserType | null) => setAuthState(prev => ({ ...prev, user }));
+  const setIsAuthenticated = (isAuthenticated: boolean) => setAuthState(prev => ({ ...prev, isAuthenticated }));
 
   async function getUser(): Promise<UserType | null> {
-    const url = 'http://localhost:3001/api/users';
+    const url = '/users';
     try {
       const response = await fetchWithAuthorization(url);
       if (!response.ok) {
@@ -40,7 +46,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = React.useCallback(async () => {
-    await sleep(250);
     setUser(null);
     setIsAuthenticated(false);
     Cookies.remove('accessToken');
@@ -51,7 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const user = await getUser();
     console.log({ user });
     setUser(user);
-    setIsAuthenticated(!!user)
+    setIsAuthenticated(!!user);
   }
 
   const login = React.useCallback(async ({ password, email }: LoginUserData) => {
@@ -73,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { accessToken, refreshToken } = await response.json();
       Cookies.set('accessToken', accessToken, { expires: 1 });
       Cookies.set('refreshToken', refreshToken, { expires: 7 });
+      await refreshUser()
     } catch (error) {
       console.error('Error Login User:', error);
       throw error;
@@ -98,47 +104,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { accessToken, refreshToken } = await response.json();
       Cookies.set('accessToken', accessToken, { expires: 1 });
       Cookies.set('refreshToken', refreshToken, { expires: 7 });
+      await refreshUser()
     } catch (error) {
       console.error('Error creating user:', error);
       throw error;
     }
   }, []);
 
-  React.useEffect(() => {
-    const checkAuth = async () => {
+  const checkAuth = async () => {
+    try {
       const token = Cookies.get('accessToken');
       if (token) {
         const fetchedUser = await getUser();
         if (fetchedUser) {
-          setUser(fetchedUser);
-          setIsAuthenticated(true);
+          setAuthState({ user: fetchedUser, isAuthenticated: true, isLoading: false });
         } else {
           await logout();
         }
       } else {
         await logout();
       }
-      setIsLoading(false);
-    };
+    } catch (error) {
+      console.error("Error checking authentication:", error);
+      await logout();
+    } finally {
+      setAuthState(prev => ({ ...prev, isLoading: false }));
+    }
+  };
 
+  React.useEffect(() => {
     checkAuth();
   }, []);
 
-  if (isLoading) {
-    return <div />
+
+
+  const value = React.useMemo(() => ({
+    isAuthenticated: authState.isAuthenticated,
+    user: authState.user,
+    login,
+    logout,
+    register,
+    refreshUser,
+    getUser,
+  }), [authState]);
+  if (authState.isLoading) {
+    return <div>Loading...</div>; // O un spinner
   }
-
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, logout, register, refreshUser, getUser, setUser, setIsAuthenticated }}>
-  { children }
-    </AuthContext.Provider >
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
   );
-}
+};
 
-export function useAuth() {
+export const useAuth = () => {
   const context = React.useContext(AuthContext);
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-}
+};

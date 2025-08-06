@@ -28,3 +28,7 @@ export interface UserType {
     id: string,
     avatarUrl?: string,
 }
+
+export interface ForumType {
+    
+}

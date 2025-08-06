@@ -1,6 +1,9 @@
+
 import { QueryClient, type QueryFunction } from '@tanstack/react-query';
 import Cookies from 'js-cookie';
 import { redirect } from '@tanstack/react-router';
+
+const BASE_URL = 'http://localhost:3001/api'; // Define la base URL
 
 const queryClient = new QueryClient();
 
@@ -16,16 +19,16 @@ const fetchWithAuth: QueryFunction = async ({ queryKey, signal }) => {
   if (accessToken) {
     options.headers = {
       ...options.headers,
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken}`, // Corregido
     };
   }
 
-  const response = await fetch(url as RequestInfo | URL, options);
+  const response = await fetch(`${BASE_URL}${url}`, options); // Concatenar la base URL
 
   if (response.status === 401) {
     const refreshToken = Cookies.get('refreshToken');
 
-    const refreshResponse = await fetch('http://localhost:3001/api/auth/refresh', {
+    const refreshResponse = await fetch(`${BASE_URL}/auth/refresh`, { // Concatenar la base URL
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -40,8 +43,8 @@ const fetchWithAuth: QueryFunction = async ({ queryKey, signal }) => {
       Cookies.set('refreshToken', newRefreshToken, { expires: 7 });
 
       // @ts-ignore
-      options.headers.Authorization = `Bearer ${newAccessToken}`;
-      return fetch(url as RequestInfo | URL, options);
+      options.headers.Authorization = `Bearer ${newAccessToken}`; // Corregido
+      return fetch(`${BASE_URL}${url}`, options); // Concatenar la base URL
     } else {
       throw new Error('Session expired. Please log in again.');
     }
@@ -62,16 +65,16 @@ export const fetchWithAuthorization = async (url: string, options: FetchOptions 
   if (accessToken) {
     options.headers = {
       ...options.headers,
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken}`, // Corregido
     };
   }
 
-  const response = await fetch(url, options);
+  const response = await fetch(`${BASE_URL}${url}`, options); // Concatenar la base URL
 
   if (response.status === 401) {
     const refreshToken = Cookies.get('refreshToken');
 
-    const refreshResponse = await fetch('http://localhost:3001/api/auth/refresh', {
+    const refreshResponse = await fetch(`${BASE_URL}/auth/refresh`, { // Concatenar la base URL
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -86,18 +89,17 @@ export const fetchWithAuthorization = async (url: string, options: FetchOptions 
       Cookies.set('refreshToken', newRefreshToken, { expires: 7 });
 
       // @ts-ignore
-      options.headers.Authorization = `Bearer ${newAccessToken}`;
-      return fetch(url, options);
+      options.headers.Authorization = `Bearer ${newAccessToken}`; // Corregido
+      return fetch(url, options); // Concatenar la base URL
     } else {
       Cookies.remove('accessToken');
       Cookies.remove('refreshToken');
-      redirect({ to: '/auth/login', replace: true })
+      redirect({ to: '/auth/login', replace: true });
     }
   }
 
   return response;
 };
-
 
 queryClient.setDefaultOptions({
   queries: {

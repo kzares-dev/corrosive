@@ -15,19 +15,16 @@ import { MainSidebar } from '@/components/main-sidebar.tsx'
 export const Route = createFileRoute('/(root)')({
   component: RouteComponent,
   beforeLoad: async ({ context }) => {
+    console.log(context.auth.user);
     if (context.auth.isAuthenticated) return
 
     // double checking  if user is authenticated on the server
     // This piece of code is mandatory for a bug related to redirecting from auth
     // beside that increase the auth robustness 
-    const user = await context.auth.getUser();
-    if (user) {
-      context.auth.setUser(user);
-      context.auth.setIsAuthenticated(true);
-      return;
-    }
+    await context.auth.refreshUser()
+    console.log('page reload..');
+    window.location.reload()
 
-    throw redirect({ to: '/auth/login' })
   },
 })
 
